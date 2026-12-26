@@ -105,7 +105,7 @@ namespace keepass2android
         }
         catch (FormatException)
         {
-          App.Kp2a.ShowMessage(_activity, Resource.String.antasync_invalid_code, MessageSeverity.Error);
+          ShowError(_activity.GetString(Resource.String.antasync_invalid_code));
           return;
         }
 
@@ -140,9 +140,18 @@ namespace keepass2android
         catch (Exception e)
         {
           Kp2aLog.LogUnexpectedError(e);
-          return () => App.Kp2a.ShowMessage(_activity, Util.GetErrorMessage(e), MessageSeverity.Error);
+          return () => ShowError(Util.GetErrorMessage(e));
         }
       }).Execute();
+    }
+
+    /// <summary>App.ShowMessage would show the message behind the pairing dialog.</summary>
+    private void ShowError(string message)
+    {
+      new MaterialAlertDialogBuilder(_activity)
+        .SetMessage(message)
+        .SetPositiveButton(Android.Resource.String.Ok, (sender, args) => { })
+        .Show();
     }
 
     private void SetUpScanButton(Button button, EditText codeView)
@@ -155,8 +164,7 @@ namespace keepass2android
           var options = new GmsBarcodeScannerOptions.Builder().SetBarcodeFormats(Barcode.FormatQrCode).Build();
           GmsBarcodeScanning.GetClient(_activity, options).StartScan()
             .AddOnSuccessListener(new SuccessListener(barcode => codeView.Text = barcode.RawValue))
-            .AddOnFailureListener(new FailureListener(e =>
-              App.Kp2a.ShowMessage(_activity, Util.GetErrorMessage(e), MessageSeverity.Error)));
+            .AddOnFailureListener(new FailureListener(e => ShowError(Util.GetErrorMessage(e))));
         };
         return;
       }

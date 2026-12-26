@@ -24,9 +24,12 @@ namespace AnTaSync.Client
   /// </summary>
   public sealed record AnTaSyncAccount(string Server, byte[] MasterKey, string Token, string DeviceName)
   {
-    /// <summary>Stays the same when this device is paired again, so that stored paths remain valid.</summary>
+    /// <summary>
+    /// Stays the same when this device is paired again, so that stored paths remain valid. The start of
+    /// the vault id is enough to tell the vaults of a server apart and keeps the displayed path short.
+    /// </summary>
     [JsonIgnore]
-    public string Id => AnTaSyncPath.BuildAccountId(new Uri(Server), new AnTaSyncCrypto(MasterKey).VaultId);
+    public string Id => AnTaSyncPath.BuildAccountId(new Uri(Server), new AnTaSyncCrypto(MasterKey).VaultId.Substring(0, 8));
 
     public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, AnTaSyncJson.Default.AnTaSyncAccount);
 

@@ -49,7 +49,7 @@ namespace AnTaSync.Client
     /// The protocol only knows files, folders exist through the files in them. Newly created folders
     /// are kept here until a file is stored in them.
     /// </summary>
-    private readonly ConcurrentDictionary<string, bool> _newFolders = new();
+    private readonly ConcurrentDictionary<string, DateTime /*created*/> _newFolders = new();
 
     public AnTaSyncVault(AnTaSyncAccount account, IAnTaSyncRevisionStore revisions)
     {
@@ -185,7 +185,12 @@ namespace AnTaSync.Client
       string prefix = folder.Length == 0 ? "" : folder + "/";
       var entries = new Dictionary<string, AnTaSyncEntry>();
 
-      void AddFolder(string path) => entries.TryAdd(path, new AnTaSyncEntry(path, true, 0, DateTime.UnixEpoch, null));
+      //a folder is as recent as the newest file in it
+      void AddFolder(string path, DateTime modified)
+      {
+        if (!entries.TryGetValue(path, out var known) || (known.IsDirectory && known.LastModifiedUtc < modified))
+          entries[path] = new AnTaSyncEntry(path, true, 0, modified, null);
+      }
 
       foreach (var (rev, meta) in await RefreshListingAsync(ct).ConfigureAwait(false))
       {
@@ -195,12 +200,12 @@ namespace AnTaSync.Client
         if (slash < 0)
           entries[meta.Path] = ToEntry(rev, meta);
         else
-          AddFolder(meta.Path.Substring(0, slash));
+          AddFolder(meta.Path.Substring(0, slash), ToUtc(meta.Modified));
       }
-      foreach (string path in _newFolders.Keys)
+      foreach (var (path, created) in _newFolders)
       {
         if (path.StartsWith(prefix, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0)
-          AddFolder(path);
+          AddFolder(path, created);
       }
       return entries.Values.OrderBy(e => !e.IsDirectory).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -220,12 +225,14 @@ namespace AnTaSync.Client
     public Task CreateFolderAsync(string path, CancellationToken ct = default)
     {
       CheckPath(path);
-      _newFolders[path] = true;
+      _newFolders[path] = DateTime.UtcNow;
       return Task.CompletedTask;
     }
 
     private static AnTaSyncEntry ToEntry(long rev, FileMetadata meta) =>
-      new(meta.Path, false, meta.Size, DateTimeOffset.FromUnixTimeMilliseconds(meta.Modified).UtcDateTime, ToVersion(rev));
+      new(meta.Path, false, meta.Size, ToUtc(meta.Modified), ToVersion(rev));
+
+    private static DateTime ToUtc(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime;
 
     private static string ToVersion(long rev) => rev.ToString(CultureInfo.InvariantCulture);
 
