@@ -562,6 +562,10 @@ namespace keepass2android
         ShowOwncloudDialog(_activity, ReturnFileOrStartFileChooser, ReturnCancel, defaultPath, "nextcloud");
       else if (defaultPath.StartsWith("mega://"))
         ShowMegaDialog(_activity, ReturnFileOrStartFileChooser, ReturnCancel, defaultPath);
+#if !NoNet
+      else if (defaultPath.StartsWith("antasync://"))
+        new AnTaSyncPairingDialog(_activity, ReturnFileOrStartFileChooser, ReturnCancel).Show();
+#endif
       else
       {
         Func<string, Dialog, bool> onOpen = OnOpenButton;

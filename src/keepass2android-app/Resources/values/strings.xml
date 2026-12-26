@@ -647,6 +647,17 @@
   <string name="filestoragename_sftp">SFTP (SSH File Transfer)</string>
   <string name="filestoragename_mega">MEGA</string>
   <string name="filestoragehelp_mega">Please note: Keepass2Android must download the list of all files in your Mega account to work properly. For this reason, accessing accounts with many files might be slow.</string>
+  <string name="filestoragename_antasync">AnTaSync</string>
+  <string name="antasync_select_title">AnTaSync</string>
+  <string name="antasync_add_vault">Pair with another vault…</string>
+  <string name="antasync_pair_title">Pair with AnTaSync</string>
+  <string name="antasync_pair_help">Open AnTaSync on a device that is already connected and add a new device there. Then scan the QR code or paste the text shown. The code works only once and is valid for 15 minutes.</string>
+  <string name="antasync_pairing_code">Pairing code (antasync1:…)</string>
+  <string name="antasync_device_name">Name of this device</string>
+  <string name="antasync_pair">Pair</string>
+  <string name="antasync_pairing">Pairing…</string>
+  <string name="antasync_invalid_code">This is not a valid AnTaSync pairing code. Please copy or scan it completely.</string>
+  <string name="antasync_insecure_warning">The server %1$s does not use HTTPS. Your files stay encrypted, but others in the network could intercept the access of this device and delete or replace files. Continue anyway?</string>
   <string name="filestoragename_content">System file picker</string>
   <string name="filestorage_setup_title">File access initialization</string>
   <string name="database_location">Database location</string>
@@ -825,6 +836,7 @@
   <string-array name="ChangeLog_1_17_net">
     <item>Sftp: attempt to connect to each resolved address of a domain</item>
     <item>Implemented hashcash to make the Mega integration work again</item>
+    <item>Added AnTaSync as end-to-end encrypted storage</item>
 
     </string-array>
   <string-array name="ChangeLog_1_17">

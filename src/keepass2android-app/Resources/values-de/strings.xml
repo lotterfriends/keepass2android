@@ -629,6 +629,17 @@ Der Android Robot wird genutzt und wurde modifiziert basierend auf Arbeiten, die
   <string name="filestoragename_sftp">SFTP (SSH File Transfer)</string>
   <string name="filestoragename_mega">MEGA</string>
   <string name="filestoragehelp_mega">Bitte beachte: Keepass2Android muss eine Liste aller Dateien des Mega-Kontos herunterladen, um ordnungsgemäß zu funktionieren. Aus diesem Grund ist der Zugriff auf Konten mit vielen Dateien möglicherweise langsam.</string>
+  <string name="filestoragename_antasync">AnTaSync</string>
+  <string name="antasync_select_title">AnTaSync</string>
+  <string name="antasync_add_vault">Mit anderem Tresor koppeln…</string>
+  <string name="antasync_pair_title">Mit AnTaSync koppeln</string>
+  <string name="antasync_pair_help">Öffne AnTaSync auf einem bereits verbundenen Gerät und füge dort ein neues Gerät hinzu. Scanne dann den QR-Code oder füge den angezeigten Text ein. Der Code funktioniert nur einmal und ist 15 Minuten gültig.</string>
+  <string name="antasync_pairing_code">Kopplungscode (antasync1:…)</string>
+  <string name="antasync_device_name">Name dieses Geräts</string>
+  <string name="antasync_pair">Koppeln</string>
+  <string name="antasync_pairing">Kopplung läuft…</string>
+  <string name="antasync_invalid_code">Das ist kein gültiger AnTaSync-Kopplungscode. Bitte kopiere oder scanne ihn vollständig.</string>
+  <string name="antasync_insecure_warning">Der Server %1$s verwendet kein HTTPS. Deine Dateien bleiben verschlüsselt, aber andere im Netzwerk könnten den Zugang dieses Geräts abfangen und Dateien löschen oder ersetzen. Trotzdem fortfahren?</string>
   <string name="filestoragename_content">Android-Dateibrowser</string>
   <string name="filestorage_setup_title">Dateizugriff initialisieren</string>
   <string name="database_location">Speicherort der Datenbank</string>

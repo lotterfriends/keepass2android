@@ -1,0 +1,26 @@
+{
+  "masterKey": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "vaultId": "c7765230878659c8753e867d71f06d96",
+  "recoveryKey": "AAAQE-AYEAU-DAOCA-JBIFQ-YDIOB-4IBCE-QTCQK-RMFYY-DENBW-HA5DY-PWGDI",
+  "path": "Dokumente/Grüße.txt",
+  "fileId": "DRPJkylG565Ej3CKnXYOJ53oemGSJ09IFdpSrtrEGV8",
+  "chunk": {
+    "plaintext": "SGFsbG8gQW5UYVN5bmM",
+    "id": "3PQ3HYDxtpkXB542zwDm8Afn8QZ5KwPKeMabM4ykT9U",
+    "sealed": "A7fYPTuVytq1XwuGfe8oCwi9ZQNF0uAUEu3LnWaCZHqfTEsS3Ztzu2Ow"
+  },
+  "meta": {
+    "rev": 7,
+    "json": "{\"path\":\"Dokumente/Grüße.txt\",\"size\":14,\"modified\":1766725200000,\"chunks\":[\"3PQ3HYDxtpkXB542zwDm8Afn8QZ5KwPKeMabM4ykT9U\"],\"device\":\"Laptop\"}",
+    "sealed": "Dh2Qg9vuSqOUP6AGgTRya0ctq3pi42tQC70rUY7AXSKHuNXBHEKFmLkH3Zq-JcpOGddZMmXacP-a9yABxmU-9OyrKtxyLnF_SvF4Ev2XErS-05skL_O09qH3UPwqAUxw41b5_tCAmREccY2UQw-_dZwuwRvDAYyLfP11t7UGrtdcfFWH-qaFIfJ63oJFVeLnxZDaDgQEza5mPml3QpxYT5MUHwDEty6xzMM"
+  },
+  "deviceName": {
+    "name": "Laptop",
+    "sealed": "RRcb8YWWSh3LVDjrliQz2S-kGm6boyN4uc9VrZsaQiHN3g"
+  },
+  "pairing": {
+    "server": "https://sync.example.org",
+    "invite": "einladung",
+    "code": "antasync1:eyJzIjoiaHR0cHM6Ly9zeW5jLmV4YW1wbGUub3JnIiwiayI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHhBUkVoTVVGUllYR0JrYUd4d2RIaDgiLCJpIjoiZWlubGFkdW5nIn0"
+  }
+}

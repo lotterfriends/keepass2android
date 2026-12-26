@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AndroidFileChooserBinding\AndroidFileChooserBinding.csproj" />
+    <ProjectReference Include="..\AnTaSyncClient\AnTaSyncClient.csproj" Condition="'$(Flavor)'!='NoNet'" />
     <ProjectReference Include="..\JavaFileStorageBindings\JavaFileStorageBindings.csproj" Condition="'$(Flavor)'!='NoNet'" />
     <ProjectReference Include="..\KeePassLib2Android\KeePassLib2Android.csproj" />
     <ProjectReference Include="..\KP2AKdbLibraryBinding\KP2AKdbLibraryBinding.csproj" />
@@ -41,6 +42,8 @@
 
 <Import Project="Io/GenerateSecrets.targets" />
 <ItemGroup>
+<!-- generated during the build, so the default items contain it only from the second build on -->
+<Compile Remove="Io/DropboxFileStorage.g.cs" />
 <Compile Include="Io/DropboxFileStorage.g.cs" />
 </ItemGroup>
 

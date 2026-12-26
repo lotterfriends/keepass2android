@@ -1058,6 +1058,7 @@ namespace keepass2android
                             new PCloudFileStorage(LocaleManager.LocalizedAppContext, this),
                             new PCloudFileStorageAll(LocaleManager.LocalizedAppContext, this),
                             new MegaFileStorage(App.Context),
+                            AnTaSyncFileStorage.IsSupported ? new AnTaSyncFileStorage(App.Context) : null,
 							//new LegacyWebDavStorage(this),
                             //new LegacyFtpStorage(this),
 #endif

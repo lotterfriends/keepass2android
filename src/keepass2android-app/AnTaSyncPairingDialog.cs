@@ -1,0 +1,168 @@
+// This file is part of Keepass2Android, Copyright 2025 Philipp Crocoll.
+//
+//   Keepass2Android is free software: you can redistribute it and/or modify
+//   it under the terms of the GNU General Public License as published by
+//   the Free Software Foundation, either version 3 of the License, or
+//   (at your option) any later version.
+//
+//   Keepass2Android is distributed in the hope that it will be useful,
+//   but WITHOUT ANY WARRANTY; without even the implied warranty of
+//   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+//   GNU General Public License for more details.
+//
+//   You should have received a copy of the GNU General Public License
+//   along with Keepass2Android.  If not, see <http://www.gnu.org/licenses/>.
+
+
+#if !NoNet
+using System;
+using System.Linq;
+using Android.App;
+using Android.Gms.Common;
+using Android.OS;
+using Android.Views;
+using Android.Widget;
+using AnTaSync.Client;
+using Google.Android.Material.Dialog;
+using keepass2android.Io;
+using keepass2android.Utils;
+#if !NO_QR_SCANNER
+using Xamarin.Google.MLKit.Vision.Barcode.Common;
+using Xamarin.Google.MLKit.Vision.CodeScanner;
+#endif
+
+namespace keepass2android
+{
+  /// <summary>
+  /// Lets the user select an AnTaSync vault this app is already paired with, or pair with a new one.
+  /// </summary>
+  public class AnTaSyncPairingDialog
+  {
+    private readonly Activity _activity;
+    private readonly Util.FileSelectedHandler _onStartBrowse;
+    private readonly Action _onCancel;
+    private readonly AnTaSyncAccountStore _accounts;
+
+    public AnTaSyncPairingDialog(Activity activity, Util.FileSelectedHandler onStartBrowse, Action onCancel)
+    {
+      _activity = activity;
+      _onStartBrowse = onStartBrowse;
+      _onCancel = onCancel;
+      _accounts = new AnTaSyncAccountStore(activity);
+    }
+
+    public void Show()
+    {
+      var accountIds = _accounts.AccountIds;
+      if (accountIds.Count == 0)
+      {
+        ShowPairing();
+        return;
+      }
+
+      var items = accountIds.Select(id => new AnTaSyncPath(id, "").ToDisplayString().Substring(AnTaSyncPath.Prefix.Length))
+        .Append(_activity.GetString(Resource.String.antasync_add_vault)).ToArray();
+      new MaterialAlertDialogBuilder(_activity)
+        .SetTitle(Resource.String.antasync_select_title)
+        .SetItems(items, (sender, args) =>
+        {
+          if (args.Which < accountIds.Count)
+            Browse(accountIds[args.Which]);
+          else
+            ShowPairing();
+        })
+        .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => _onCancel())
+        .SetCancelable(false)
+        .Show();
+    }
+
+    private void Browse(string accountId) => _onStartBrowse(new AnTaSyncPath(accountId, "").ToString());
+
+    private void ShowPairing()
+    {
+      View view = _activity.LayoutInflater.Inflate(Resource.Layout.antasync_pairing, null);
+      var codeView = view.FindViewById<EditText>(Resource.Id.antasync_code);
+      var deviceNameView = view.FindViewById<EditText>(Resource.Id.antasync_device_name);
+      deviceNameView.Text = Build.Model + " (KP2A)";
+      SetUpScanButton(view.FindViewById<Button>(Resource.Id.antasync_scan), codeView);
+
+      var dialog = new MaterialAlertDialogBuilder(_activity)
+        .SetTitle(Resource.String.antasync_pair_title)
+        .SetView(view)
+        .SetPositiveButton(Resource.String.antasync_pair, (sender, args) => { })
+        .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => _onCancel())
+        .SetCancelable(false)
+        .Create();
+      dialog.Show();
+
+      //set after Show(), so that the dialog stays open when something is wrong
+      dialog.GetButton((int)Android.Content.DialogButtonType.Positive).Click += (sender, args) =>
+      {
+        AnTaSyncPairingCode code;
+        try
+        {
+          code = AnTaSyncPairingCode.Parse(codeView.Text ?? "");
+        }
+        catch (FormatException)
+        {
+          App.Kp2a.ShowMessage(_activity, Resource.String.antasync_invalid_code, MessageSeverity.Error);
+          return;
+        }
+
+        string deviceName = string.IsNullOrWhiteSpace(deviceNameView.Text) ? Build.Model : deviceNameView.Text.Trim();
+        if (!code.IsInsecure)
+        {
+          Pair(dialog, code, deviceName);
+          return;
+        }
+        new MaterialAlertDialogBuilder(_activity)
+          .SetMessage(_activity.GetString(Resource.String.antasync_insecure_warning, code.Server.Authority))
+          .SetPositiveButton(Resource.String.Continue, (o, e) => Pair(dialog, code, deviceName))
+          .SetNegativeButton(Android.Resource.String.Cancel, (o, e) => { })
+          .Show();
+      };
+    }
+
+    private void Pair(Dialog dialog, AnTaSyncPairingCode code, string deviceName)
+    {
+      new SimpleLoadingDialog(_activity, _activity.GetString(Resource.String.antasync_pairing), false, () =>
+      {
+        try
+        {
+          var account = System.Threading.Tasks.Task.Run(() => AnTaSyncVault.PairAsync(code, deviceName)).GetAwaiter().GetResult();
+          _accounts.Save(account);
+          return () =>
+          {
+            dialog.Dismiss();
+            Browse(account.Id);
+          };
+        }
+        catch (Exception e)
+        {
+          Kp2aLog.LogUnexpectedError(e);
+          return () => App.Kp2a.ShowMessage(_activity, Util.GetErrorMessage(e), MessageSeverity.Error);
+        }
+      }).Execute();
+    }
+
+    private void SetUpScanButton(Button button, EditText codeView)
+    {
+#if !NO_QR_SCANNER
+      if (GoogleApiAvailability.Instance.IsGooglePlayServicesAvailable(_activity) == ConnectionResult.Success)
+      {
+        button.Click += (sender, args) =>
+        {
+          var options = new GmsBarcodeScannerOptions.Builder().SetBarcodeFormats(Barcode.FormatQrCode).Build();
+          GmsBarcodeScanning.GetClient(_activity, options).StartScan()
+            .AddOnSuccessListener(new SuccessListener(barcode => codeView.Text = barcode.RawValue))
+            .AddOnFailureListener(new FailureListener(e =>
+              App.Kp2a.ShowMessage(_activity, Util.GetErrorMessage(e), MessageSeverity.Error)));
+        };
+        return;
+      }
+#endif
+      button.Visibility = ViewStates.Gone;
+    }
+  }
+}
+#endif
