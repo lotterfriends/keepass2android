@@ -17,18 +17,29 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace AnTaSync.Client
 {
+  /// <summary>Newest version of a file that was seen. The fingerprint tells apart different versions with the same revision.</summary>
+  public sealed record AnTaSyncKnownVersion(long Revision, string Fingerprint);
+
   /// <summary>
-  /// Remembers the highest revision seen of each file, also after a restart. This is how a server
-  /// that serves an outdated version of a file gets noticed.
+  /// Remembers the newest version seen of each file, also after a restart. This is how a server that
+  /// serves an outdated state gets noticed.
   /// </summary>
-  public interface IAnTaSyncRevisionStore
+  public interface IAnTaSyncStateStore
   {
-    long Get(string fileId);
-    void Set(string fileId, long revision);
+    AnTaSyncKnownVersion? Get(string fileId);
+    void Set(string fileId, AnTaSyncKnownVersion version);
+
+    /// <summary>Set when the server had an older state than before.</summary>
+    bool RolledBack { get; set; }
+
+    /// <summary>Forgets everything, after the user has decided to go on with the state of the server.</summary>
+    void Reset();
   }
 
   public sealed class AnTaSyncVault : IAnTaSyncVault
@@ -36,14 +47,16 @@ namespace AnTaSync.Client
     private readonly AnTaSyncAccount _account;
     private readonly AnTaSyncCrypto _crypto;
     private readonly AnTaSyncApi _api;
-    private readonly IAnTaSyncRevisionStore _revisions;
+    private readonly IAnTaSyncStateStore _state;
 
     /// <summary>
     /// One operation at a time. Otherwise a slow answer to an earlier request would look like an outdated revision.
     /// </summary>
     private readonly SemaphoreSlim _lock = new(1);
     private readonly Dictionary<string /*file id*/, (long Rev, FileMetadata Meta)> _listing = new();
+    private readonly HashSet<string /*file id*/> _unreadable = new();
     private long _cursor;
+    private string? _epoch;
 
     /// <summary>
     /// The protocol only knows files, folders exist through the files in them. Newly created folders
@@ -51,19 +64,27 @@ namespace AnTaSync.Client
     /// </summary>
     private readonly ConcurrentDictionary<string, DateTime /*created*/> _newFolders = new();
 
-    public AnTaSyncVault(AnTaSyncAccount account, IAnTaSyncRevisionStore revisions)
+    public AnTaSyncVault(AnTaSyncAccount account, IAnTaSyncStateStore state)
     {
       _account = account;
       _crypto = new AnTaSyncCrypto(account.MasterKey);
       _api = new AnTaSyncApi(account.Server, account.Token);
-      _revisions = revisions;
+      _state = state;
     }
+
+    /// <summary>
+    /// Number of files that the last listing left out because their metadata could not be read, e.g.
+    /// because another device wrote them incorrectly.
+    /// </summary>
+    public int UnreadableFiles { get; private set; }
 
     private async Task<T> LockedAsync<T>(Func<Task<T>> action, CancellationToken ct)
     {
       await _lock.WaitAsync(ct).ConfigureAwait(false);
       try
       {
+        if (_state.RolledBack)
+          throw new AnTaSyncRolledBackException();
         return await action().ConfigureAwait(false);
       }
       finally
@@ -77,9 +98,21 @@ namespace AnTaSync.Client
     {
       string server = code.Server.AbsoluteUri.TrimEnd('/');
       var crypto = new AnTaSyncCrypto(code.MasterKey);
-      var response = await new AnTaSyncApi(server, null)
-        .JoinAsync(new JoinRequest(code.Invite, crypto.VaultId, crypto.SealDeviceName(deviceName)), ct).ConfigureAwait(false);
-      return new AnTaSyncAccount(server, code.MasterKey, response.Token, deviceName);
+      var api = new AnTaSyncApi(server, null);
+      for (int attempt = 1; ; attempt++)
+      {
+        string deviceId = AnTaSyncCrypto.NewDeviceId();
+        try
+        {
+          var response = await api.JoinAsync(new JoinRequest(code.Invite, crypto.VaultId, deviceId, crypto.SealDeviceName(deviceName, deviceId)), ct)
+            .ConfigureAwait(false);
+          return new AnTaSyncAccount(server, code.MasterKey, response.Token, deviceName);
+        }
+        catch (AnTaSyncServerException e) when (e.Code == "device-exists" && attempt < 3)
+        {
+          //the invite is still valid, so try again with another id
+        }
+      }
     }
 
     public Task<(byte[] Content, string Version)> ReadAsync(string path, CancellationToken ct = default) => LockedAsync(() => ReadCoreAsync(path, ct), ct);
@@ -139,7 +172,8 @@ namespace AnTaSync.Client
         Size = content.Length,
         Modified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         Chunks = chunks.ToArray(),
-        Device = _account.DeviceName
+        Device = _account.DeviceName,
+        Unknown = current?.Meta.Unknown
       };
       return ToVersion(await PutAsync(meta, baseRev, ct).ConfigureAwait(false));
     }
@@ -267,7 +301,7 @@ namespace AnTaSync.Client
       {
         throw new AnTaSyncConflictException(meta.Path);
       }
-      _revisions.Set(fileId, rev);
+      _state.Set(fileId, new AnTaSyncKnownVersion(rev, Fingerprint(sealedMeta)));
       return rev;
     }
 
@@ -278,8 +312,8 @@ namespace AnTaSync.Client
       var version = await _api.GetFileAsync(fileId, ct).ConfigureAwait(false);
       if (version == null)
       {
-        if (_revisions.Get(fileId) > 0)
-          throw RolledBack(path);
+        if (_state.Get(fileId) != null)
+          throw RolledBack();
         return null;
       }
       if (version.FileId != fileId)
@@ -293,21 +327,49 @@ namespace AnTaSync.Client
       ChangesResponse response;
       do
       {
-        response = await _api.GetChangesAsync(_cursor, ct).ConfigureAwait(false);
+        try
+        {
+          response = await _api.GetChangesAsync(_cursor, _epoch, ct).ConfigureAwait(false);
+        }
+        catch (AnTaSyncServerException e) when (e.Code == "rolled-back")
+        {
+          throw RolledBack();
+        }
         if (response.Head < _cursor || response.Cursor < _cursor)
-          throw RolledBack("the vault");
+          throw RolledBack();
         if (response.More && response.Cursor == _cursor)
           throw new AnTaSyncIntegrityException("The server does not deliver the list of files completely.");
         foreach (var change in response.Changes)
-          _listing[change.FileId] = (change.Rev, OpenVersion(change));
+        {
+          try
+          {
+            _listing[change.FileId] = (change.Rev, OpenVersion(change));
+            _unreadable.Remove(change.FileId);
+          }
+          catch (AnTaSyncIntegrityException)
+          {
+            //one broken entry must not block the others
+            _listing.Remove(change.FileId);
+            _unreadable.Add(change.FileId);
+          }
+        }
         _cursor = response.Cursor;
+        _epoch = response.Epoch;
       } while (response.More);
 
+      UnreadableFiles = _unreadable.Count;
       return _listing.Values.Where(f => !f.Meta.Deleted).ToList();
     }
 
+    /// <exception cref="AnTaSyncIntegrityException">the metadata are unreadable, which concerns only this file</exception>
+    /// <exception cref="AnTaSyncRolledBackException"/>
     private FileMetadata OpenVersion(FileVersion version)
     {
+      var known = _state.Get(version.FileId);
+      var current = new AnTaSyncKnownVersion(version.Rev, Fingerprint(version.Meta));
+      if (known != null && (current.Revision < known.Revision || (current.Revision == known.Revision && current != known)))
+        throw RolledBack();
+
       FileMetadata meta;
       try
       {
@@ -319,20 +381,28 @@ namespace AnTaSync.Client
         throw new AnTaSyncIntegrityException("Unreadable metadata.", e);
       }
 
+      //"required" only guarantees that the fields are present, not that they are different from null
+      if (meta.Path == null || meta.Chunks == null)
+        throw new AnTaSyncIntegrityException("Incomplete metadata.");
       CheckPath(meta.Path);
       if (_crypto.FileId(meta.Path) != version.FileId)
         throw new AnTaSyncIntegrityException("The metadata belong to another file.");
 
-      long known = _revisions.Get(version.FileId);
-      if (version.Rev < known)
-        throw RolledBack(meta.Path);
-      if (version.Rev > known)
-        _revisions.Set(version.FileId, version.Rev);
+      //only now, because anything could be claimed about the revision of unreadable metadata
+      if (current != known)
+        _state.Set(version.FileId, current);
       return meta;
     }
 
-    private static AnTaSyncIntegrityException RolledBack(string what) =>
-      new($"The AnTaSync server delivers an older state of {what} than before. It may have been restored from a backup or tampered with.");
+    //every version is encrypted with a new nonce, so the ciphertext identifies it
+    private static string Fingerprint(string sealedMeta) =>
+      Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sealedMeta)).AsSpan(0, 8));
+
+    private AnTaSyncRolledBackException RolledBack()
+    {
+      _state.RolledBack = true;
+      return new AnTaSyncRolledBackException();
+    }
 
     private static void CheckPath(string path)
     {

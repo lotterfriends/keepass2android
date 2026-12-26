@@ -63,8 +63,10 @@ namespace AnTaSync.Client
     public Task<JoinResponse> JoinAsync(JoinRequest request, CancellationToken ct) =>
       SendAsync(HttpMethod.Post, "join", JsonContent.Create(request, AnTaSyncJson.Default.JoinRequest), AnTaSyncJson.Default.JoinResponse, ct);
 
-    public Task<ChangesResponse> GetChangesAsync(long since, CancellationToken ct) =>
-      SendAsync(HttpMethod.Get, FormattableString.Invariant($"changes?since={since}"), null, AnTaSyncJson.Default.ChangesResponse, ct);
+    /// <param name="epoch">the value that came with the cursor, may be empty; null when starting from 0</param>
+    public Task<ChangesResponse> GetChangesAsync(long since, string? epoch, CancellationToken ct) =>
+      SendAsync(HttpMethod.Get, FormattableString.Invariant($"changes?since={since}") + (epoch == null ? "" : "&epoch=" + Uri.EscapeDataString(epoch)),
+        null, AnTaSyncJson.Default.ChangesResponse, ct);
 
     /// <summary>Returns null if the file has never existed.</summary>
     public async Task<FileVersion?> GetFileAsync(string fileId, CancellationToken ct)

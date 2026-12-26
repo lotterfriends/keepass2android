@@ -32,8 +32,10 @@ namespace keepass2android.Io
   [SupportedOSPlatform("android23.0")]
   public class AnTaSyncFileStorage : IFileStorage
   {
+    private readonly Context _appContext;
+    private readonly IKp2aApp _app;
     private readonly AnTaSyncAccountStore _accounts;
-    private readonly ConcurrentDictionary<string /*account id*/, IAnTaSyncVault> _vaults = new();
+    private readonly ConcurrentDictionary<string /*account id*/, AnTaSyncVault> _vaults = new();
 
     /// <summary>
     /// Version of each file when it was last read or written here. Writing is only allowed on top
@@ -41,10 +43,18 @@ namespace keepass2android.Io
     /// </summary>
     private readonly ConcurrentDictionary<string /*path*/, string> _seenVersions = new();
 
-    public AnTaSyncFileStorage(Context appContext)
+    public AnTaSyncFileStorage(Context appContext, IKp2aApp app)
     {
+      _appContext = appContext;
+      _app = app;
       _accounts = new AnTaSyncAccountStore(appContext);
-      AnTaSyncAccountStore.AccountChanged += accountId => _vaults.TryRemove(accountId, out _);
+      AnTaSyncAccountStore.AccountChanged += accountId =>
+      {
+        _vaults.TryRemove(accountId, out _);
+        //after a rollback the same revision may stand for another content
+        foreach (string path in _seenVersions.Keys.Where(p => AnTaSyncPath.Parse(p).AccountId == accountId))
+          _seenVersions.TryRemove(path, out _);
+      };
     }
 
     /// <summary>Credentials are protected by an AES key in the Android key store, which needs Android 6.</summary>
@@ -58,9 +68,9 @@ namespace keepass2android.Io
 
     public bool UserShouldBackup => true;
 
-    private IAnTaSyncVault GetVault(AnTaSyncPath path)
+    private AnTaSyncVault GetVault(AnTaSyncPath path)
     {
-      return _vaults.GetOrAdd(path.AccountId, id => new AnTaSyncVault(_accounts.Get(id), _accounts.GetRevisions(id)));
+      return _vaults.GetOrAdd(path.AccountId, id => new AnTaSyncVault(_accounts.Get(id), _accounts.GetState(id)));
     }
 
     //IFileStorage is synchronous and is called from background threads
@@ -128,9 +138,14 @@ namespace keepass2android.Io
     public IEnumerable<FileDescription> ListContents(IOConnectionInfo ioc)
     {
       var path = AnTaSyncPath.Parse(ioc.Path);
-      return Run(() => GetVault(path).ListAsync(path.RelativePath))
-        .Select(entry => Describe(path.Child(entry.Name), entry))
-        .ToList();
+      var vault = GetVault(path);
+      var entries = Run(() => vault.ListAsync(path.RelativePath));
+      if (vault.UnreadableFiles > 0)
+      {
+        _app.UiThreadHandler.Post(() =>
+          _app.ShowMessage(_appContext, _app.GetResourceString(UiStringKey.antasync_unreadable_files), MessageSeverity.Warning));
+      }
+      return entries.Select(entry => Describe(path.Child(entry.Name), entry)).ToList();
     }
 
     public FileDescription GetFileDescription(IOConnectionInfo ioc)

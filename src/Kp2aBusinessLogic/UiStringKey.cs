@@ -105,6 +105,7 @@ namespace keepass2android
     ReadOnlyReason_LocalBackup,
     Ok,
     cancel,
-    FileNotFound
+    FileNotFound,
+    antasync_unreadable_files
   }
 }

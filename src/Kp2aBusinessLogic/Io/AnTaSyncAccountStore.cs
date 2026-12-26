@@ -15,6 +15,7 @@
 
 
 #if !NoNet
+using System.Globalization;
 using System.Runtime.Versioning;
 using Android.Content;
 using Android.Security.Keystore;
@@ -33,7 +34,7 @@ namespace keepass2android.Io
   public class AnTaSyncAccountStore
   {
     private const string AccountsFile = "KP2A-AnTaSync-Accounts";
-    private const string RevisionsFile = "KP2A-AnTaSync-Revisions";
+    private const string StateFilePrefix = "KP2A-AnTaSync-State-";
     private const string KeyStoreName = "AndroidKeyStore";
     private const string KeyAlias = "KP2A-AnTaSync";
     private const string CipherName = "AES/GCM/NoPadding";
@@ -49,7 +50,7 @@ namespace keepass2android.Io
       _context = context.ApplicationContext ?? context;
     }
 
-    /// <summary>Raised with the account id when an account was paired (again).</summary>
+    /// <summary>Raised with the account id when an account was paired (again) or its state was reset.</summary>
     public static event Action<string>? AccountChanged;
 
     private ISharedPreferences Accounts => _context.GetSharedPreferences(AccountsFile, FileCreationMode.Private)!;
@@ -110,22 +111,45 @@ namespace keepass2android.Io
       }
     }
 
-    public IAnTaSyncRevisionStore GetRevisions(string accountId) =>
-      new RevisionStore(_context.GetSharedPreferences(RevisionsFile, FileCreationMode.Private)!, accountId);
+    public IAnTaSyncStateStore GetState(string accountId) =>
+      new StateStore(_context.GetSharedPreferences(StateFilePrefix + Uri.EscapeDataString(accountId), FileCreationMode.Private)!);
 
-    private class RevisionStore : IAnTaSyncRevisionStore
+    /// <summary>
+    /// Goes on with the state the server has now, even though it is older than what was seen before.
+    /// Only call this when the user agreed.
+    /// </summary>
+    public void AcceptServerState(string accountId)
     {
-      private readonly ISharedPreferences _preferences;
-      private readonly string _prefix;
+      GetState(accountId).Reset();
+      AccountChanged?.Invoke(accountId);
+    }
 
-      public RevisionStore(ISharedPreferences preferences, string accountId)
+    private class StateStore : IAnTaSyncStateStore
+    {
+      private const string RolledBackKey = "rolled-back"; //file ids are longer
+      private readonly ISharedPreferences _preferences;
+
+      public StateStore(ISharedPreferences preferences)
       {
         _preferences = preferences;
-        _prefix = accountId + "/";
       }
 
-      public long Get(string fileId) => _preferences.GetLong(_prefix + fileId, 0);
-      public void Set(string fileId, long revision) => _preferences.Edit()!.PutLong(_prefix + fileId, revision)!.Apply();
+      public AnTaSyncKnownVersion? Get(string fileId)
+      {
+        string[]? parts = _preferences.GetString(fileId, null)?.Split(':');
+        return parts == null ? null : new AnTaSyncKnownVersion(long.Parse(parts[0], CultureInfo.InvariantCulture), parts[1]);
+      }
+
+      public void Set(string fileId, AnTaSyncKnownVersion version) =>
+        _preferences.Edit()!.PutString(fileId, FormattableString.Invariant($"{version.Revision}:{version.Fingerprint}"))!.Apply();
+
+      public bool RolledBack
+      {
+        get => _preferences.GetBoolean(RolledBackKey, false);
+        set => _preferences.Edit()!.PutBoolean(RolledBackKey, value)!.Commit();
+      }
+
+      public void Reset() => _preferences.Edit()!.Clear()!.Commit();
     }
   }
 }

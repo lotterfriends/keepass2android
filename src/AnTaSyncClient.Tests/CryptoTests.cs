@@ -44,7 +44,8 @@ namespace AnTaSync.Client.Tests
     public void OpensDeviceName()
     {
       var device = Vectors["deviceName"]!;
-      Assert.Equal(Text(device, "name"), Crypto.OpenDeviceName(Text(device, "sealed")));
+      Assert.Equal(Text(device, "name"), Crypto.OpenDeviceName(Text(device, "sealed"), Text(device, "deviceId")));
+      Assert.Throws<AnTaSyncIntegrityException>(() => Crypto.OpenDeviceName(Text(device, "sealed"), AnTaSyncCrypto.NewDeviceId()));
     }
 
     [Fact]

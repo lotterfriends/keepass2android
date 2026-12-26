@@ -7,16 +7,17 @@
   "chunk": {
     "plaintext": "SGFsbG8gQW5UYVN5bmM",
     "id": "3PQ3HYDxtpkXB542zwDm8Afn8QZ5KwPKeMabM4ykT9U",
-    "sealed": "A7fYPTuVytq1XwuGfe8oCwi9ZQNF0uAUEu3LnWaCZHqfTEsS3Ztzu2Ow"
+    "sealed": "tX8TruEjqGsLwU3aiV7l6IdnTlJwFUKswGE0cACzdqTl6zKsqwiLtYV8"
   },
   "meta": {
     "rev": 7,
     "json": "{\"path\":\"Dokumente/Grüße.txt\",\"size\":14,\"modified\":1766725200000,\"chunks\":[\"3PQ3HYDxtpkXB542zwDm8Afn8QZ5KwPKeMabM4ykT9U\"],\"device\":\"Laptop\"}",
-    "sealed": "Dh2Qg9vuSqOUP6AGgTRya0ctq3pi42tQC70rUY7AXSKHuNXBHEKFmLkH3Zq-JcpOGddZMmXacP-a9yABxmU-9OyrKtxyLnF_SvF4Ev2XErS-05skL_O09qH3UPwqAUxw41b5_tCAmREccY2UQw-_dZwuwRvDAYyLfP11t7UGrtdcfFWH-qaFIfJ63oJFVeLnxZDaDgQEza5mPml3QpxYT5MUHwDEty6xzMM"
+    "sealed": "V8SF3kYyc-ii7euvg30G8GpSxYxIXzTOr25ayHQV17vWL8zroanTzaeNvZl8SDNOWer34-uFPGFj7y1lOw-5qFXspqyV8U3gsOKDbEe_SBt-1KlCtFmxrZnlgixxtnfwdVPPAIa4yMn0v_gg8EAA6np-vbHN7DmP59YG4ZcLDn_zdxmIHB6jqaMoOhhT8VrZgMyKlJG9VjddgLtX6m4CfZ8CGBea40ykT0E"
   },
   "deviceName": {
+    "deviceId": "000102030405060708090a0b0c0d0e0f",
     "name": "Laptop",
-    "sealed": "RRcb8YWWSh3LVDjrliQz2S-kGm6boyN4uc9VrZsaQiHN3g"
+    "sealed": "QV2iuOaO2_yOrqWqFeDyA_Cgoy6rMOE9jLrcJgiLUXDNFw"
   },
   "pairing": {
     "server": "https://sync.example.org",

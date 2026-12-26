@@ -28,6 +28,18 @@ namespace AnTaSync.Client
   }
 
   /// <summary>
+  /// The server has an older state than before, e.g. because a backup was restored. Access stops until
+  /// the user accepts that state, see <see cref="IAnTaSyncStateStore.Reset"/>.
+  /// </summary>
+  public class AnTaSyncRolledBackException : IOException
+  {
+    public AnTaSyncRolledBackException() : base("The AnTaSync server has an older state than before. It may have been restored from a backup "
+      + "or tampered with. Export the database if it contains recent changes, then select AnTaSync under \"Open file\" to continue.")
+    {
+    }
+  }
+
+  /// <summary>
   /// Key derivation and encryption of the AnTaSync protocol, version 1.
   /// </summary>
   public sealed class AnTaSyncCrypto
@@ -86,11 +98,16 @@ namespace AnTaSync.Client
     public byte[] OpenMetadata(string fileId, long revision, string meta) =>
       Open(_metadataKey, Base64Url.Decode(meta), MetadataAad(fileId, revision));
 
-    public string SealDeviceName(string name) => Base64Url.Encode(Seal(_deviceNameKey, Encoding.UTF8.GetBytes(name), DeviceNameAad));
+    /// <summary>Device ids are chosen by the device itself.</summary>
+    public static string NewDeviceId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
 
-    public string OpenDeviceName(string encName) => Encoding.UTF8.GetString(Open(_deviceNameKey, Base64Url.Decode(encName), DeviceNameAad));
+    public string SealDeviceName(string name, string deviceId) =>
+      Base64Url.Encode(Seal(_deviceNameKey, Encoding.UTF8.GetBytes(name), DeviceNameAad(deviceId)));
 
-    private static byte[] DeviceNameAad => Encoding.UTF8.GetBytes("antasync/v1/device-name");
+    public string OpenDeviceName(string encName, string deviceId) =>
+      Encoding.UTF8.GetString(Open(_deviceNameKey, Base64Url.Decode(encName), DeviceNameAad(deviceId)));
+
+    private static byte[] DeviceNameAad(string deviceId) => Encoding.UTF8.GetBytes("antasync/v1/device-name\0" + deviceId);
 
     private static byte[] MetadataAad(string fileId, long revision) =>
       Encoding.UTF8.GetBytes(FormattableString.Invariant($"antasync/v1/meta\0{fileId}\0{revision}"));

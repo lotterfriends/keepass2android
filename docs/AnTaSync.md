@@ -18,7 +18,11 @@ not part of the Offline edition.
 - When the file was changed on another device, Keepass2Android asks whether to synchronize or overwrite, as for other
   storage types. A change that it has not seen is never overwritten, saving fails instead and can be repeated.
 - The credentials are encrypted with a key from the Android key store. After moving app data to another phone, pair again.
-- If the server delivers an older version of a file than before, opening it fails with a message.
+- If the server has an older state than before, for example after restoring a backup, Keepass2Android stops using it and
+  keeps working with its local copy. If this device has newer changes, export your database first. To accept the older
+  state, choose *Open file* > *AnTaSync*, select the vault and tap *Use server state*. Then lock and reopen the database
+  to load it from the server again.
+- Files whose metadata can't be decrypted are not shown. Keepass2Android warns about them and leaves them unchanged.
 - AnTaSync has no empty folders: a new folder only appears on other devices once it contains a file.
 
 ## Code

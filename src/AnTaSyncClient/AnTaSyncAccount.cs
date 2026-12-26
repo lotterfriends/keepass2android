@@ -89,12 +89,16 @@ namespace AnTaSync.Client
     public string? Device { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Deleted { get; init; }
+
+    /// <summary>Fields of later protocol versions, which have to survive a change made here.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Unknown { get; set; }
   }
 
-  internal sealed record JoinRequest(string Invite, string VaultId, string EncName);
+  internal sealed record JoinRequest(string Invite, string VaultId, string DeviceId, string EncName);
   internal sealed record JoinResponse(string Token);
   internal sealed record FileVersion(string FileId, long Rev, string Meta);
-  internal sealed record ChangesResponse(FileVersion[] Changes, long Cursor, bool More, long Head);
+  internal sealed record ChangesResponse(FileVersion[] Changes, long Cursor, string? Epoch, bool More, long Head);
   internal sealed record PutFileRequest(long BaseRev, string Meta, string[] Chunks);
   internal sealed record PutFileResponse(long Rev);
   internal sealed record MissingRequest(IEnumerable<string> Ids);

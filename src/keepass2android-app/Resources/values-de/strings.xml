@@ -640,6 +640,10 @@ Der Android Robot wird genutzt und wurde modifiziert basierend auf Arbeiten, die
   <string name="antasync_pairing">Kopplung läuft…</string>
   <string name="antasync_invalid_code">Das ist kein gültiger AnTaSync-Kopplungscode. Bitte kopiere oder scanne ihn vollständig.</string>
   <string name="antasync_insecure_warning">Der Server %1$s verwendet kein HTTPS. Deine Dateien bleiben verschlüsselt, aber andere im Netzwerk könnten den Zugang dieses Geräts abfangen und Dateien löschen oder ersetzen. Trotzdem fortfahren?</string>
+  <string name="antasync_unreadable_files">Einige Dateien im AnTaSync-Tresor sind nicht lesbar und werden nicht angezeigt.</string>
+  <string name="antasync_rolled_back_title">Älterer Stand auf dem Server</string>
+  <string name="antasync_rolled_back">Der AnTaSync-Server hat einen älteren Stand als zuvor. Das passiert nach dem Einspielen eines Backups, kann aber auch eine Manipulation sein. Wenn du fortfährst, werden Datenbanken neu vom Server geladen, und neuere Änderungen, die es nur auf diesem Gerät gibt, können verloren gehen. Brich im Zweifel ab und exportiere zuerst deine Datenbank.</string>
+  <string name="antasync_accept_state">Stand des Servers verwenden</string>
   <string name="filestoragename_content">Android-Dateibrowser</string>
   <string name="filestorage_setup_title">Dateizugriff initialisieren</string>
   <string name="database_location">Speicherort der Datenbank</string>

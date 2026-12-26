@@ -67,9 +67,29 @@ namespace keepass2android
         .SetItems(items, (sender, args) =>
         {
           if (args.Which < accountIds.Count)
-            Browse(accountIds[args.Which]);
+            Open(accountIds[args.Which]);
           else
             ShowPairing();
+        })
+        .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => _onCancel())
+        .SetCancelable(false)
+        .Show();
+    }
+
+    private void Open(string accountId)
+    {
+      if (!_accounts.GetState(accountId).RolledBack)
+      {
+        Browse(accountId);
+        return;
+      }
+      new MaterialAlertDialogBuilder(_activity)
+        .SetTitle(Resource.String.antasync_rolled_back_title)
+        .SetMessage(Resource.String.antasync_rolled_back)
+        .SetPositiveButton(Resource.String.antasync_accept_state, (sender, args) =>
+        {
+          _accounts.AcceptServerState(accountId);
+          Browse(accountId);
         })
         .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => _onCancel())
         .SetCancelable(false)
@@ -134,7 +154,7 @@ namespace keepass2android
           return () =>
           {
             dialog.Dismiss();
-            Browse(account.Id);
+            Open(account.Id);
           };
         }
         catch (Exception e)

@@ -12,11 +12,18 @@ namespace AnTaSync.Client.Tests
   /// </summary>
   public sealed class VaultTests : IDisposable
   {
-    private sealed class MemoryRevisions : IAnTaSyncRevisionStore
+    private sealed class MemoryState : IAnTaSyncStateStore
     {
-      private readonly Dictionary<string, long> _revisions = new();
-      public long Get(string fileId) => _revisions.GetValueOrDefault(fileId);
-      public void Set(string fileId, long revision) => _revisions[fileId] = revision;
+      private readonly Dictionary<string, AnTaSyncKnownVersion> _versions = new();
+      public AnTaSyncKnownVersion? Get(string fileId) => _versions.GetValueOrDefault(fileId);
+      public void Set(string fileId, AnTaSyncKnownVersion version) => _versions[fileId] = version;
+      public bool RolledBack { get; set; }
+
+      public void Reset()
+      {
+        _versions.Clear();
+        RolledBack = false;
+      }
     }
 
     private static readonly string? RealServer = Environment.GetEnvironmentVariable("ANTASYNC_TEST_SERVER");
@@ -27,7 +34,7 @@ namespace AnTaSync.Client.Tests
 
     public void Dispose() => _fake.Dispose();
 
-    private async Task<AnTaSyncVault> PairAsync(string deviceName = "Handy") => new(await PairAccountAsync(deviceName), new MemoryRevisions());
+    private async Task<AnTaSyncVault> PairAsync(string deviceName = "Handy") => new(await PairAccountAsync(deviceName), new MemoryState());
 
     private async Task<AnTaSyncAccount> PairAccountAsync(string deviceName) =>
       await AnTaSyncVault.PairAsync(await CreateCodeAsync(), deviceName);
@@ -44,8 +51,9 @@ namespace AnTaSync.Client.Tests
       if (_ownerToken == null)
       {
         var crypto = new AnTaSyncCrypto(_masterKey);
+        string deviceId = AnTaSyncCrypto.NewDeviceId();
         var vault = await PostAsync("vaults", Environment.GetEnvironmentVariable("ANTASYNC_TEST_SETUP_TOKEN")!,
-          new JsonObject { ["vaultId"] = crypto.VaultId, ["encName"] = crypto.SealDeviceName("Test") });
+          new JsonObject { ["vaultId"] = crypto.VaultId, ["deviceId"] = deviceId, ["encName"] = crypto.SealDeviceName("Test", deviceId) });
         _ownerToken = (string)vault["token"]!;
       }
       return new AnTaSyncPairingCode(new Uri(RealServer), _masterKey, (string)(await PostAsync("invites", _ownerToken, new JsonObject()))["invite"]!);
@@ -151,14 +159,22 @@ namespace AnTaSync.Client.Tests
     [Fact]
     public async Task ARemovedDeviceIsTold()
     {
-      var vault = new AnTaSyncVault((await PairAccountAsync("Handy")) with { Token = "wrong" }, new MemoryRevisions());
+      var vault = new AnTaSyncVault((await PairAccountAsync("Handy")) with { Token = "wrong" }, new MemoryState());
       Assert.Equal("unauthorized", (await Assert.ThrowsAsync<AnTaSyncServerException>(() => vault.ListAsync(""))).Code);
     }
 
     //The following tests need a server that misbehaves, so they always use FakeServer
 
-    private AnTaSyncVault FakeVault() =>
-      new(new AnTaSyncAccount(_fake.Url, _masterKey, "token", "Handy"), new MemoryRevisions());
+    private AnTaSyncVault FakeVault(MemoryState? state = null) =>
+      new(new AnTaSyncAccount(_fake.Url, _masterKey, "token", "Handy"), state ?? new MemoryState());
+
+    /// <summary>Stores a version that another client could have written.</summary>
+    private void PutOnFake(string path, string json, long rev = 1)
+    {
+      var crypto = new AnTaSyncCrypto(_masterKey);
+      string fileId = crypto.FileId(path);
+      _fake.Files[fileId] = [new FakeServer.Version(rev, _fake.NextSeq(), crypto.SealMetadata(fileId, rev, Bytes(json)))];
+    }
 
     [Fact]
     public async Task ServerOnlySeesCiphertext()
@@ -172,14 +188,90 @@ namespace AnTaSync.Client.Tests
     }
 
     [Fact]
-    public async Task DetectsAnOlderVersion()
+    public async Task StopsAtAnOlderStateUntilTheUserAcceptsIt()
+    {
+      var state = new MemoryState();
+      var vault = FakeVault(state);
+      string v1 = await vault.WriteAsync("a.kdbx", Bytes("1"), null);
+      await vault.WriteAsync("b.kdbx", Bytes("b"), null);
+      await vault.WriteAsync("a.kdbx", Bytes("2"), v1);
+      _fake.Files[new AnTaSyncCrypto(_masterKey).FileId("a.kdbx")].RemoveAt(1);
+
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.ReadAsync("a.kdbx"));
+      //also for other files and after a restart
+      vault = FakeVault(state);
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.ReadAsync("b.kdbx"));
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.WriteAsync("b.kdbx", Bytes("c"), "1"));
+
+      state.Reset();
+      vault = FakeVault(state);
+      Assert.Equal(Bytes("1"), (await vault.ReadAsync("a.kdbx")).Content);
+      await vault.WriteAsync("a.kdbx", Bytes("3"), v1);
+    }
+
+    [Fact]
+    public async Task DetectsAMissingFile()
     {
       var vault = FakeVault();
-      await vault.WriteAsync("a.kdbx", Bytes("2"), await vault.WriteAsync("a.kdbx", Bytes("1"), null));
-      _fake.Files.Values.Single().RemoveAt(1);
-      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.ReadAsync("a.kdbx"));
+      await vault.WriteAsync("a.kdbx", Bytes("1"), null);
       _fake.Files.Clear();
-      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.ReadAsync("a.kdbx"));
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.ReadAsync("a.kdbx"));
+    }
+
+    [Fact]
+    public async Task DetectsAnotherVersionWithTheSameRevision()
+    {
+      var vault = FakeVault();
+      await vault.WriteAsync("a.kdbx", Bytes("1"), null);
+      PutOnFake("a.kdbx", """{"path":"a.kdbx","size":0,"modified":1,"chunks":[]}""");
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.ReadAsync("a.kdbx"));
+    }
+
+    [Fact]
+    public async Task DetectsAnotherEpoch()
+    {
+      var vault = FakeVault();
+      await vault.WriteAsync("a.kdbx", Bytes("1"), null);
+      await vault.ListAsync("");
+      await vault.ListAsync("");
+      _fake.Epoch = "e2";
+      await Assert.ThrowsAsync<AnTaSyncRolledBackException>(() => vault.ListAsync(""));
+    }
+
+    [Fact]
+    public async Task SkipsUnreadableFilesAndDoesNotOverwriteThem()
+    {
+      var vault = FakeVault();
+      await vault.WriteAsync("gut.kdbx", Bytes("1"), null);
+      PutOnFake("unvollständig.kdbx", """{"path":"unvollständig.kdbx","size":0,"chunks":[]}""");
+      PutOnFake("null.kdbx", """{"path":"null.kdbx","size":0,"modified":1,"chunks":null}""");
+      PutOnFake("fremd.kdbx", """{"path":"anders.kdbx","size":0,"modified":1,"chunks":[]}""");
+
+      Assert.Equal(new[] { "gut.kdbx" }, (await vault.ListAsync("")).Select(e => e.Path));
+      Assert.Equal(3, vault.UnreadableFiles);
+      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.WriteAsync("null.kdbx", Bytes("2"), null));
+      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.DeleteAsync("null.kdbx"));
+    }
+
+    [Fact]
+    public async Task KeepsUnknownMetadata()
+    {
+      PutOnFake("a.kdbx", """{"path":"a.kdbx","size":0,"modified":1,"chunks":[],"mode":{"x":[1,true]}}""");
+      await FakeVault().WriteAsync("a.kdbx", Bytes("2"), "1");
+
+      var (fileId, versions) = _fake.Files.Single();
+      var meta = JsonNode.Parse(new AnTaSyncCrypto(_masterKey).OpenMetadata(fileId, 2, versions[^1].Meta))!;
+      Assert.Equal("""{"x":[1,true]}""", meta["mode"]!.ToJsonString());
+      Assert.Equal("Handy", (string)meta["device"]!);
+    }
+
+    [Fact]
+    public async Task ChoosesAnotherDeviceIdWhenItIsTaken()
+    {
+      _fake.TakenDeviceIds = 2;
+      _fake.Invites.Add("i");
+      Assert.Equal("token", (await AnTaSyncVault.PairAsync(new AnTaSyncPairingCode(new Uri(_fake.Url), _masterKey, "i"), "Handy")).Token);
+      Assert.Matches("^[0-9a-f]{32}$", _fake.DeviceIds.Single());
     }
 
     [Fact]
@@ -196,7 +288,8 @@ namespace AnTaSync.Client.Tests
       await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.ReadAsync("a.kdbx"));
 
       _fake.Files[a] = _fake.Files[b];
-      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => vault.FindAsync("a.kdbx"));
+      //without the state, which would already notice the other version
+      await Assert.ThrowsAsync<AnTaSyncIntegrityException>(() => FakeVault().FindAsync("a.kdbx"));
     }
   }
 }

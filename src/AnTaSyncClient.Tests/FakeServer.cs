@@ -15,8 +15,13 @@ namespace AnTaSync.Client.Tests
     public Dictionary<string, List<Version>> Files { get; } = new();
     public Dictionary<string, byte[]> Chunks { get; } = new();
     public HashSet<string> Invites { get; } = new();
+    public HashSet<string> DeviceIds { get; } = new();
+    /// <summary>Number of join requests to refuse, as if the device id was taken.</summary>
+    public int TakenDeviceIds { get; set; }
+    public string Epoch { get; set; } = "e1";
     public string Url { get; }
     private long _seq;
+    public long NextSeq() => ++_seq;
 
     public FakeServer()
     {
@@ -47,6 +52,7 @@ namespace AnTaSync.Client.Tests
       {
         "POST join" => Join(Json(input)),
         _ when context.Request.Headers["Authorization"] != "Bearer token" => (401, Error("unauthorized")),
+        "GET changes" when context.Request.QueryString["epoch"] is { } epoch && epoch != Epoch => (409, Error("rolled-back")),
         "GET changes" => (200, Changes(long.Parse(context.Request.QueryString["since"]!))),
         "GET files" => Files.TryGetValue(id, out var versions) ? (200, Describe(id, versions[^1])) : (404, Error("not-found")),
         "PUT files" => Put(id, Json(input)),
@@ -66,8 +72,15 @@ namespace AnTaSync.Client.Tests
     private static JsonObject Error(string code) => new() { ["error"] = code };
     private static JsonObject Describe(string id, Version v) => new() { ["fileId"] = id, ["rev"] = v.Rev, ["seq"] = v.Seq, ["meta"] = v.Meta };
 
-    private (int, object) Join(JsonNode body) =>
-      Invites.Remove((string)body["invite"]!) ? (201, new JsonObject { ["deviceId"] = "d", ["token"] = "token" }) : (403, Error("invalid-invite"));
+    private (int, object) Join(JsonNode body)
+    {
+      string deviceId = (string)body["deviceId"]!;
+      if (TakenDeviceIds-- > 0 || !DeviceIds.Add(deviceId))
+        return (409, Error("device-exists"));
+      return Invites.Remove((string)body["invite"]!)
+        ? (201, new JsonObject { ["deviceId"] = deviceId, ["token"] = "token" })
+        : (403, Error("invalid-invite"));
+    }
 
     private (int, object) PutChunk(string id, byte[] body)
     {
@@ -84,6 +97,7 @@ namespace AnTaSync.Client.Tests
       {
         ["changes"] = new JsonArray(page.Select(f => (JsonNode)Describe(f.Key, f.Version)).ToArray()),
         ["cursor"] = page.Count > 0 ? page[0].Version.Seq : since,
+        ["epoch"] = Epoch,
         ["more"] = pending.Count > 1,
         ["head"] = _seq
       };

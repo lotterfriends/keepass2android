@@ -658,6 +658,10 @@
   <string name="antasync_pairing">Pairing…</string>
   <string name="antasync_invalid_code">This is not a valid AnTaSync pairing code. Please copy or scan it completely.</string>
   <string name="antasync_insecure_warning">The server %1$s does not use HTTPS. Your files stay encrypted, but others in the network could intercept the access of this device and delete or replace files. Continue anyway?</string>
+  <string name="antasync_unreadable_files">Some files in the AnTaSync vault can\'t be read and are not shown.</string>
+  <string name="antasync_rolled_back_title">Older state on the server</string>
+  <string name="antasync_rolled_back">The AnTaSync server has an older state than before. This happens after restoring a backup, but could also be manipulation. If you continue, databases are loaded from the server again and newer changes that exist only on this device can get lost. If in doubt, cancel and export your database first.</string>
+  <string name="antasync_accept_state">Use server state</string>
   <string name="filestoragename_content">System file picker</string>
   <string name="filestorage_setup_title">File access initialization</string>
   <string name="database_location">Database location</string>

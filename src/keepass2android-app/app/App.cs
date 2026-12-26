@@ -1043,7 +1043,7 @@ namespace keepass2android
                             new AndroidContentStorage(LocaleManager.LocalizedAppContext),
 #if !EXCLUDE_JAVAFILESTORAGE
 #if !NoNet
-                            AnTaSyncFileStorage.IsSupported ? new AnTaSyncFileStorage(App.Context) : null,
+                            AnTaSyncFileStorage.IsSupported ? new AnTaSyncFileStorage(App.Context, this) : null,
 							DropboxFileStorage.IsConfigured ? new DropboxFileStorage(LocaleManager.LocalizedAppContext, this) : null,
                             DropboxAppFolderFileStorage.IsConfigured ? new DropboxAppFolderFileStorage(LocaleManager.LocalizedAppContext, this): null,
                             GoogleApiAvailability.Instance.IsGooglePlayServicesAvailable(LocaleManager.LocalizedAppContext)==ConnectionResult.Success ? new GoogleDriveFileStorage(LocaleManager.LocalizedAppContext, this) : null,
