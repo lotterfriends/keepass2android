@@ -38,6 +38,8 @@ namespace AnTaSync.Client
       "unauthorized" => "This device is not (or no longer) connected to the AnTaSync vault. Please pair it again.",
       "invalid-invite" => "The pairing code has expired or was already used. Please create a new one.",
       "storage-full" => "The AnTaSync server has no space left.",
+      "quota-exceeded" => "The storage space of this AnTaSync vault is used up.",
+      "not-approved" => "The administrator of the AnTaSync server has not approved this vault yet or has locked it.",
       _ => $"The AnTaSync server answered with an error: {(int)status} {code}"
     };
   }

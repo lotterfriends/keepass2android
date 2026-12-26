@@ -433,6 +433,9 @@ namespace keepass2android
       {
         if (Success)
         {
+          //the timeout is not running yet or has expired, so the new database would be locked right away
+          TimeoutHelper.ResumingApp();
+
           // Update the ongoing notification
           App.Kp2a.UpdateOngoingNotification();
 

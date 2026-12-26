@@ -1762,8 +1762,26 @@ namespace keepass2android
       }
     }
 
+#if DEBUG
+    /// <summary>
+    /// By default, a failed Debug.Assert terminates the app without any message. Log it instead, so that debug
+    /// builds can be used for testing.
+    /// </summary>
+    private class LoggingAssertListener : System.Diagnostics.TraceListener
+    {
+      public override void Fail(string message, string detailMessage) =>
+        Kp2aLog.Log("Assertion failed: " + message + " " + detailMessage + System.Environment.NewLine + System.Environment.StackTrace);
+      public override void Write(string message) { }
+      public override void WriteLine(string message) { }
+    }
+#endif
+
     public override void OnCreate()
     {
+#if DEBUG
+      System.Diagnostics.Trace.Listeners.Clear();
+      System.Diagnostics.Trace.Listeners.Add(new LoggingAssertListener());
+#endif
       InitThaiCalendarCrashFix();
 
       base.OnCreate();
