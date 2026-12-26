@@ -93,8 +93,24 @@ namespace keepass2android.Io
 
     public string GetFilenameWithoutPathAndExt(IOConnectionInfo ioc)
     {
-      return UrlUtil.StripExtension(
-          UrlUtil.GetFileName(ioc.Path));
+      //the last segment of the URI is an encoded document id like primary%3AFolder%2Fname.kdbx
+      string filename = null;
+      if (!TryGetDisplayName(ioc, ref filename))
+        filename = DecodeDocumentId(UrlUtil.GetFileName(ioc.Path));
+      return UrlUtil.StripExtension(filename);
+    }
+
+    /// <summary>
+    /// Previous versions used the encoded document id as name of the root group when creating a database, e.g.
+    /// primary%3AFolder%2Fname. Returns the readable part of such a name and leaves all other names unchanged.
+    /// </summary>
+    public static string DecodeDocumentId(string name)
+    {
+      if (name == null || !System.Text.RegularExpressions.Regex.IsMatch(name, "^(primary|home|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})%3A.", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        return name;
+      string decoded = System.Uri.UnescapeDataString(name);
+      string filename = decoded.Substring(decoded.LastIndexOfAny(new[] { ':', '/' }) + 1);
+      return filename == "" ? name : filename;
     }
 
     public string GetFileExtension(IOConnectionInfo ioc)

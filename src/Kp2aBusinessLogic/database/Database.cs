@@ -126,6 +126,8 @@ namespace keepass2android
       status.UpdateSubMessage("");
 
       Root = pwDatabase.RootGroup;
+      //only in memory, it is stored with the next change
+      Root.Name = AndroidContentStorage.DecodeDocumentId(Root.Name);
       PopulateGlobals(Root);
 
 
