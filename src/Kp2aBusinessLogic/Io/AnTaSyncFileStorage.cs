@@ -187,7 +187,7 @@ namespace keepass2android.Io
 
     public string GetFilenameWithoutPathAndExt(IOConnectionInfo ioc) => UrlUtil.StripExtension(UrlUtil.GetFileName(ioc.Path));
     public string GetFileExtension(IOConnectionInfo ioc) => UrlUtil.GetExtension(ioc.Path);
-    public string GetDisplayName(IOConnectionInfo ioc) => AnTaSyncPath.Parse(ioc.Path).ToDisplayString();
+    public string GetDisplayName(IOConnectionInfo ioc) => AnTaSyncPath.Parse(ioc.Path).ToDisplayString(_accounts.AccountIds);
     public string IocToPath(IOConnectionInfo ioc) => ioc.Path;
     public string CreateFilePath(string parent, string newFilename) => AnTaSyncPath.Parse(parent).Child(newFilename).ToString();
     public IOConnectionInfo GetParentPath(IOConnectionInfo ioc) => WithPath(ioc, AnTaSyncPath.Parse(ioc.Path).Parent());

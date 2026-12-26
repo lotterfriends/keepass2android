@@ -75,5 +75,15 @@ namespace AnTaSync.Client.Tests
       Assert.Throws<FormatException>(() => AnTaSyncPath.Parse("antasync://a@b/../x"));
       Assert.Throws<FormatException>(() => AnTaSyncPath.Parse("antasync://"));
     }
+
+    [Fact]
+    public void DisplayNameContainsTheAccountOnlyIfNeeded()
+    {
+      var file = AnTaSyncPath.Parse("antasync://12ab@example.org/Safes/private.kdbx");
+      Assert.Equal("antasync://Safes/private.kdbx", file.ToDisplayString(["12ab@example.org"]));
+      Assert.Equal("antasync://12ab@example.org/Safes/private.kdbx", file.ToDisplayString(["12ab@example.org", "34cd@example.org"]));
+      //the vault of the file was removed, another one is paired
+      Assert.Equal("antasync://12ab@example.org/Safes/private.kdbx", file.ToDisplayString(["34cd@example.org"]));
+    }
   }
 }

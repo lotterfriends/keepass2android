@@ -64,6 +64,12 @@ namespace AnTaSync.Client
 
     public string ToDisplayString() => Prefix + Uri.UnescapeDataString(AccountId) + (IsRoot ? "" : "/" + RelativePath);
 
+    /// <summary>
+    /// For lists and titles: leaves out the account, which the user can't recognize, if it is the only one.
+    /// </summary>
+    public string ToDisplayString(IEnumerable<string> pairedAccountIds) =>
+      !IsRoot && pairedAccountIds.All(id => id == AccountId) ? Prefix + RelativePath : ToDisplayString();
+
     public override string ToString() => Prefix + AccountId + (IsRoot ? "" : "/" + RelativePath);
   }
 }
