@@ -57,6 +57,7 @@ namespace AnTaSync.Client.Tests
         "GET files" => Files.TryGetValue(id, out var versions) ? (200, Describe(id, versions[^1])) : (404, Error("not-found")),
         "PUT files" => Put(id, Json(input)),
         "POST chunks" => (200, new JsonObject { ["missing"] = new JsonArray(Json(input)["ids"]!.AsArray().Select(i => (string)i!).Where(i => !Chunks.ContainsKey(i)).Select(i => (JsonNode)i).ToArray()) }),
+        "DELETE devices" => DeviceIds.Remove(id) ? (204, Array.Empty<byte>()) : (404, Error("not-found")),
         "PUT chunks" => PutChunk(id, input.ToArray()),
         "GET chunks" => Chunks.TryGetValue(id, out var chunk) ? (200, chunk) : (404, (object)Error("not-found")),
         _ => (404, Error("not-found"))

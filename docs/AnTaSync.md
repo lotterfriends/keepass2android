@@ -22,6 +22,9 @@ not part of the Offline edition.
   keeps working with its local copy. If this device has newer changes, export your database first. To accept the older
   state, choose *Open file* > *AnTaSync*, select the vault and tap *Use server state*. Then lock and reopen the database
   to load it from the server again.
+- To remove a vault, choose *Open file* > *AnTaSync* > *Remove a vault…*. This deletes its key and the token from this
+  device, and signs the device off from the server. If the server can't be reached, or if this device was paired with a
+  version that did not support this yet, also remove it from the list of devices in the AnTaSync app.
 - Files whose metadata can't be decrypted are not shown. Keepass2Android warns about them and leaves them unchanged.
 - AnTaSync has no empty folders: a new folder only appears on other devices once it contains a file.
 

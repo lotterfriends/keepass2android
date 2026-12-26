@@ -50,7 +50,7 @@ namespace keepass2android.Io
       _context = context.ApplicationContext ?? context;
     }
 
-    /// <summary>Raised with the account id when an account was paired (again) or its state was reset.</summary>
+    /// <summary>Raised with the account id when an account was paired (again) or removed, or its state was reset.</summary>
     public static event Action<string>? AccountChanged;
 
     private ISharedPreferences Accounts => _context.GetSharedPreferences(AccountsFile, FileCreationMode.Private)!;
@@ -89,6 +89,24 @@ namespace keepass2android.Io
       if (!Accounts.Edit()!.PutString(account.Id, Convert.ToBase64String(iv.Concat(encrypted).ToArray()))!.Commit())
         throw new IOException("Could not store the AnTaSync credentials.");
       AccountChanged?.Invoke(account.Id);
+    }
+
+    /// <summary>Forgets the vault: its key, the token of this device and the versions seen.</summary>
+    public void Remove(string accountId)
+    {
+      if (!Accounts.Edit()!.Remove(accountId)!.Commit())
+        throw new IOException("Could not remove the AnTaSync credentials.");
+      AccountChanged?.Invoke(accountId);
+      GetState(accountId).Reset();
+      if (AccountIds.Count > 0)
+        return;
+      lock (KeyLock)
+      {
+        var keyStore = KeyStore.GetInstance(KeyStoreName)!;
+        keyStore.Load(null);
+        if (keyStore.ContainsAlias(KeyAlias))
+          keyStore.DeleteEntry(KeyAlias);
+      }
     }
 
     private static IKey GetKey()

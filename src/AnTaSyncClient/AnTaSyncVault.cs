@@ -106,13 +106,32 @@ namespace AnTaSync.Client
         {
           var response = await api.JoinAsync(new JoinRequest(code.Invite, crypto.VaultId, deviceId, crypto.SealDeviceName(deviceName, deviceId)), ct)
             .ConfigureAwait(false);
-          return new AnTaSyncAccount(server, code.MasterKey, response.Token, deviceName);
+          return new AnTaSyncAccount(server, code.MasterKey, response.Token, deviceName, deviceId);
         }
         catch (AnTaSyncServerException e) when (e.Code == "device-exists" && attempt < 3)
         {
           //the invite is still valid, so try again with another id
         }
       }
+    }
+
+    /// <summary>
+    /// Signs this device off, so that its token is worth nothing anymore. Returns false if the device id is
+    /// not known. The user can then remove the device on another one.
+    /// </summary>
+    public static async Task<bool> UnpairAsync(AnTaSyncAccount account, CancellationToken ct = default)
+    {
+      if (account.DeviceId == null)
+        return false;
+      try
+      {
+        await new AnTaSyncApi(account.Server, account.Token).DeleteDeviceAsync(account.DeviceId, ct).ConfigureAwait(false);
+      }
+      catch (AnTaSyncServerException e) when (e.Code is "unauthorized" or "not-found")
+      {
+        //already removed on another device
+      }
+      return true;
     }
 
     public Task<(byte[] Content, string Version)> ReadAsync(string path, CancellationToken ct = default) => LockedAsync(() => ReadCoreAsync(path, ct), ct);

@@ -63,6 +63,11 @@ namespace AnTaSync.Client
     public Task<JoinResponse> JoinAsync(JoinRequest request, CancellationToken ct) =>
       SendAsync(HttpMethod.Post, "join", JsonContent.Create(request, AnTaSyncJson.Default.JoinRequest), AnTaSyncJson.Default.JoinResponse, ct);
 
+    public async Task DeleteDeviceAsync(string deviceId, CancellationToken ct)
+    {
+      using var response = await SendAsync(HttpMethod.Delete, "devices/" + deviceId, null, ct).ConfigureAwait(false);
+    }
+
     /// <param name="epoch">the value that came with the cursor, may be empty; null when starting from 0</param>
     public Task<ChangesResponse> GetChangesAsync(long since, string? epoch, CancellationToken ct) =>
       SendAsync(HttpMethod.Get, FormattableString.Invariant($"changes?since={since}") + (epoch == null ? "" : "&epoch=" + Uri.EscapeDataString(epoch)),

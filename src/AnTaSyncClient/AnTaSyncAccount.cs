@@ -22,7 +22,8 @@ namespace AnTaSync.Client
   /// <summary>
   /// Everything needed to access a vault. Contains the master key, so it must only be stored encrypted.
   /// </summary>
-  public sealed record AnTaSyncAccount(string Server, byte[] MasterKey, string Token, string DeviceName)
+  /// <param name="DeviceId">null if this device was paired with a version that did not remember it</param>
+  public sealed record AnTaSyncAccount(string Server, byte[] MasterKey, string Token, string DeviceName, string? DeviceId = null)
   {
     /// <summary>
     /// Stays the same when this device is paired again, so that stored paths remain valid. The start of

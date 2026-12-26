@@ -16,6 +16,7 @@
 
 #if !NoNet
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Android.App;
 using Android.Gms.Common;
@@ -60,8 +61,7 @@ namespace keepass2android
         return;
       }
 
-      var items = accountIds.Select(id => new AnTaSyncPath(id, "").ToDisplayString().Substring(AnTaSyncPath.Prefix.Length))
-        .Append(_activity.GetString(Resource.String.antasync_add_vault)).ToArray();
+      var items = accountIds.Select(DisplayName).Append(_activity.GetString(Resource.String.antasync_add_vault)).ToArray();
       new MaterialAlertDialogBuilder(_activity)
         .SetTitle(Resource.String.antasync_select_title)
         .SetItems(items, (sender, args) =>
@@ -71,9 +71,79 @@ namespace keepass2android
           else
             ShowPairing();
         })
+        .SetNeutralButton(Resource.String.antasync_remove_vault, (sender, args) => SelectVaultToRemove(accountIds))
         .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => _onCancel())
         .SetCancelable(false)
         .Show();
+    }
+
+    private static string DisplayName(string accountId) =>
+      new AnTaSyncPath(accountId, "").ToDisplayString().Substring(AnTaSyncPath.Prefix.Length);
+
+    private void SelectVaultToRemove(IReadOnlyList<string> accountIds)
+    {
+      if (accountIds.Count == 1)
+      {
+        ConfirmRemoval(accountIds[0]);
+        return;
+      }
+      new MaterialAlertDialogBuilder(_activity)
+        .SetTitle(Resource.String.antasync_remove_vault)
+        .SetItems(accountIds.Select(DisplayName).ToArray(), (sender, args) => ConfirmRemoval(accountIds[args.Which]))
+        .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => Show())
+        .SetCancelable(false)
+        .Show();
+    }
+
+    private void ConfirmRemoval(string accountId)
+    {
+      new MaterialAlertDialogBuilder(_activity)
+        .SetTitle(Resource.String.antasync_remove_title)
+        .SetMessage(_activity.GetString(Resource.String.antasync_remove_confirm, DisplayName(accountId)))
+        .SetPositiveButton(Resource.String.remove_from_filelist, (sender, args) => Remove(accountId))
+        .SetNegativeButton(Android.Resource.String.Cancel, (sender, args) => Show())
+        .SetCancelable(false)
+        .Show();
+    }
+
+    private void Remove(string accountId)
+    {
+      new SimpleLoadingDialog(_activity, _activity.GetString(Resource.String.antasync_removing), false, () =>
+      {
+        bool signedOff = false;
+        try
+        {
+          var account = _accounts.Get(accountId);
+          using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+          signedOff = System.Threading.Tasks.Task.Run(() => AnTaSyncVault.UnpairAsync(account, timeout.Token)).GetAwaiter().GetResult();
+        }
+        catch (Exception e)
+        {
+          //e.g. offline, or the credentials can't be read anymore. That must not keep them on this device.
+          Kp2aLog.Log("Could not sign off from AnTaSync: " + e);
+        }
+
+        try
+        {
+          _accounts.Remove(accountId);
+        }
+        catch (Exception e)
+        {
+          Kp2aLog.LogUnexpectedError(e);
+          return () => ShowError(Util.GetErrorMessage(e), Show);
+        }
+        if (signedOff)
+          return AfterRemoval;
+        return () => ShowError(_activity.GetString(Resource.String.antasync_removed_only_here), AfterRemoval);
+      }).Execute();
+    }
+
+    private void AfterRemoval()
+    {
+      if (_accounts.AccountIds.Count > 0)
+        Show();
+      else
+        _onCancel();
     }
 
     private void Open(string accountId)
@@ -166,11 +236,12 @@ namespace keepass2android
     }
 
     /// <summary>App.ShowMessage would show the message behind the pairing dialog.</summary>
-    private void ShowError(string message)
+    private void ShowError(string message, Action onClose = null)
     {
       new MaterialAlertDialogBuilder(_activity)
         .SetMessage(message)
-        .SetPositiveButton(Android.Resource.String.Ok, (sender, args) => { })
+        .SetPositiveButton(Android.Resource.String.Ok, (sender, args) => onClose?.Invoke())
+        .SetCancelable(onClose == null)
         .Show();
     }
 

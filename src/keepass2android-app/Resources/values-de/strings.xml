@@ -643,6 +643,11 @@ Der Android Robot wird genutzt und wurde modifiziert basierend auf Arbeiten, die
   <string name="antasync_unreadable_files">Einige Dateien im AnTaSync-Tresor sind nicht lesbar und werden nicht angezeigt.</string>
   <string name="antasync_rolled_back_title">Älterer Stand auf dem Server</string>
   <string name="antasync_rolled_back">Der AnTaSync-Server hat einen älteren Stand als zuvor. Das passiert nach dem Einspielen eines Backups, kann aber auch eine Manipulation sein. Wenn du fortfährst, werden Datenbanken neu vom Server geladen, und neuere Änderungen, die es nur auf diesem Gerät gibt, können verloren gehen. Brich im Zweifel ab und exportiere zuerst deine Datenbank.</string>
+  <string name="antasync_remove_vault">Tresor entfernen…</string>
+  <string name="antasync_remove_title">Diesen Tresor entfernen?</string>
+  <string name="antasync_remove_confirm">%1$s\n\nDieses Gerät vergisst den Schlüssel des Tresors und wird beim Server abgemeldet. Datenbanken bleiben im Tresor, lassen sich dort aber erst nach erneutem Koppeln wieder öffnen oder speichern.</string>
+  <string name="antasync_removing">Tresor wird entfernt…</string>
+  <string name="antasync_removed_only_here">Der Tresor wurde von diesem Gerät entfernt, der Server konnte aber nicht benachrichtigt werden. Bitte entferne dieses Gerät auch in der Geräteliste der AnTaSync-App.</string>
   <string name="antasync_accept_state">Stand des Servers verwenden</string>
   <string name="filestoragename_content">Android-Dateibrowser</string>
   <string name="filestorage_setup_title">Dateizugriff initialisieren</string>

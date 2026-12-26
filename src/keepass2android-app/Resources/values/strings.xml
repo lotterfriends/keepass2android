@@ -661,6 +661,11 @@
   <string name="antasync_unreadable_files">Some files in the AnTaSync vault can\'t be read and are not shown.</string>
   <string name="antasync_rolled_back_title">Older state on the server</string>
   <string name="antasync_rolled_back">The AnTaSync server has an older state than before. This happens after restoring a backup, but could also be manipulation. If you continue, databases are loaded from the server again and newer changes that exist only on this device can get lost. If in doubt, cancel and export your database first.</string>
+  <string name="antasync_remove_vault">Remove a vault…</string>
+  <string name="antasync_remove_title">Remove this vault?</string>
+  <string name="antasync_remove_confirm">%1$s\n\nThis device forgets the key of the vault and is signed off from the server. Databases stay in the vault, but can only be opened or saved there again after pairing anew.</string>
+  <string name="antasync_removing">Removing the vault…</string>
+  <string name="antasync_removed_only_here">The vault was removed from this device, but the server could not be told. Please also remove this device from the list of devices in the AnTaSync app.</string>
   <string name="antasync_accept_state">Use server state</string>
   <string name="filestoragename_content">System file picker</string>
   <string name="filestorage_setup_title">File access initialization</string>

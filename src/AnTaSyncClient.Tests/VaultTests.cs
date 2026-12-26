@@ -163,6 +163,24 @@ namespace AnTaSync.Client.Tests
       Assert.Equal("unauthorized", (await Assert.ThrowsAsync<AnTaSyncServerException>(() => vault.ListAsync(""))).Code);
     }
 
+    [Fact]
+    public async Task UnpairingRemovesTheDevice()
+    {
+      var account = AnTaSyncAccount.Deserialize((await PairAccountAsync("Handy")).Serialize());
+      Assert.True(await AnTaSyncVault.UnpairAsync(account));
+      if (RealServer == null)
+        Assert.Empty(_fake.DeviceIds);
+      else
+        await Assert.ThrowsAsync<AnTaSyncServerException>(() => new AnTaSyncVault(account, new MemoryState()).ListAsync(""));
+      //again, as if it had been removed on another device
+      Assert.True(await AnTaSyncVault.UnpairAsync(account));
+
+      //stored by a version that did not remember the id
+      var old = AnTaSyncAccount.Deserialize(Bytes("{\"server\":\"https://x\",\"masterKey\":\"" + Convert.ToBase64String(_masterKey)
+        + "\",\"token\":\"t\",\"deviceName\":\"Handy\"}"));
+      Assert.False(await AnTaSyncVault.UnpairAsync(old));
+    }
+
     //The following tests need a server that misbehaves, so they always use FakeServer
 
     private AnTaSyncVault FakeVault(MemoryState? state = null) =>
