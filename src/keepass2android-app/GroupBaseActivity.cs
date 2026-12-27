@@ -317,7 +317,8 @@ namespace keepass2android
       isPaused = false;
       System.Threading.Tasks.Task.Run(UpdateTotpCountdown);
       //We currently only trigger background syncs in group activity. This avoids complex situations like triggering syncs while having pending syncs also within SelectCurrentDbActivity etc.
-      System.Threading.Tasks.Task.Run(TriggerBackgroundSyncIfNeeded);
+      int syncLoopId = ++_syncLoopId;
+      System.Threading.Tasks.Task.Run(() => TriggerBackgroundSyncIfNeeded(syncLoopId));
     }
     private async Task UpdateTotpCountdown()
     {
@@ -349,9 +350,12 @@ namespace keepass2android
       }
     }
 
-    private async Task TriggerBackgroundSyncIfNeeded()
+    //only the loop started by the last OnResume may go on, an earlier one might not have noticed a short pause
+    private volatile int _syncLoopId;
+
+    private async Task TriggerBackgroundSyncIfNeeded(int syncLoopId)
     {
-      while (!isPaused)
+      while (!isPaused && syncLoopId == _syncLoopId)
       {
         try
         {

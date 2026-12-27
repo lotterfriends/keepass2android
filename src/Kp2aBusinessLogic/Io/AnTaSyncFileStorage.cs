@@ -30,7 +30,7 @@ namespace keepass2android.Io
   /// IFileStorage calls, protocol and encryption are in the AnTaSyncClient project.
   /// </summary>
   [SupportedOSPlatform("android23.0")]
-  public class AnTaSyncFileStorage : IFileStorage
+  public class AnTaSyncFileStorage : IFileStorage, IRemoteChangeDetector
   {
     private readonly Context _appContext;
     private readonly IKp2aApp _app;
@@ -184,6 +184,15 @@ namespace keepass2android.Io
     //These may be called on the UI thread, where network access is not allowed. The content is compared when saving.
     public bool CheckForFileChangeFast(IOConnectionInfo ioc, string previousFileVersion) => false;
     public string GetCurrentFileVersionFast(IOConnectionInfo ioc) => null!;
+
+    public bool HasUnseenRemoteChange(IOConnectionInfo ioc)
+    {
+      var path = AnTaSyncPath.Parse(ioc.Path);
+      //a file that was deleted on another device is no change, because synchronizing would bring it back
+      string? current = Run(() => GetVault(path).FindAsync(path.RelativePath))?.Version;
+      //look up the seen version last, a write may have finished in the meantime
+      return current != null && (!_seenVersions.TryGetValue(path.ToString(), out string? seen) || seen != current);
+    }
 
     public string GetFilenameWithoutPathAndExt(IOConnectionInfo ioc) => UrlUtil.StripExtension(UrlUtil.GetFileName(ioc.Path));
     public string GetFileExtension(IOConnectionInfo ioc) => UrlUtil.GetExtension(ioc.Path);

@@ -160,11 +160,31 @@ namespace keepass2android
                                           db.LastSyncTime != DateTime.MaxValue &&
                                           db.LastSyncTime.AddMinutes(ParseOrDefault(
                                               prefs.GetString("pref_periodic_background_sync_interval", periodic_sync_default),
-                                              int.Parse(periodic_sync_default))) < DateTime.Now))
+                                              int.Parse(periodic_sync_default))) < DateTime.Now)
+            || HasUnseenRemoteChange(db))
         {
           Kp2aLog.Log("Triggering sync for " + App.Kp2a.GetFileStorage(db.Ioc).GetDisplayName(db.Ioc));
           StartSynchronizeDatabase(db, false);
         }
+      }
+    }
+
+    private static bool HasUnseenRemoteChange(Database db)
+    {
+      if (App.Kp2a.OfflineMode || App.Kp2a.GetFileStorage(db.Ioc, false) is not IRemoteChangeDetector detector)
+      {
+        return false;
+      }
+
+      try
+      {
+        return detector.HasUnseenRemoteChange(db.Ioc);
+      }
+      catch (Exception e)
+      {
+        //e.g. no network. Don't bother the user, we'll try again soon.
+        Kp2aLog.Log("Failed to check for remote changes: " + e);
+        return false;
       }
     }
 

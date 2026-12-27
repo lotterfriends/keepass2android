@@ -92,6 +92,7 @@ namespace keepass2android
                 {
                   if (!success)
                   {
+                    _database.SynchronizationRunning = false;
                     Finish(false, result);
                   }
                   else
